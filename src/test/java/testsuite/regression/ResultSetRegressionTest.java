@@ -39,6 +39,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.io.ObjectInputStream;
 import java.io.Reader;
 import java.io.StringReader;
 import java.lang.management.ManagementFactory;
@@ -3043,7 +3044,6 @@ public class ResultSetRegressionTest extends BaseTestCase {
         Properties props = new Properties();
         props.setProperty(PropertyKey.sslMode.getKeyName(), SslMode.DISABLED.name());
         props.setProperty(PropertyKey.allowPublicKeyRetrieval.getKeyName(), "true");
-        props.setProperty(PropertyKey.autoDeserialize.getKeyName(), "true");
         props.setProperty(PropertyKey.treatUtilDateAsTimestamp.getKeyName(), "false");
 
         deserializeConn = getConnectionWithProps(props);
@@ -3056,8 +3056,40 @@ public class ResultSetRegressionTest extends BaseTestCase {
 
         this.rs = deserializeConn.createStatement().executeQuery("SELECT MY_OBJECT_FIELD FROM testBug25787");
         this.rs.next();
-        assertEquals("java.util.Date", this.rs.getObject(1).getClass().getName());
-        assertEquals(dt, this.rs.getObject(1));
+        Object data = this.rs.getObject(1);
+        assertEquals(byte[].class, data.getClass());
+
+        ByteArrayInputStream bytesInStream = new ByteArrayInputStream((byte[]) data);
+        ObjectInputStream objInStream = new ObjectInputStream(bytesInStream);
+        Object obj = objInStream.readObject();
+        objInStream.close();
+        bytesInStream.close();
+
+        assertEquals(java.util.Date.class, obj.getClass());
+        assertEquals(dt, obj);
+    }
+
+    @Test
+    public void testAutoDeserializeIgnored() throws Exception {
+        createTable("testAutoDeserializeIgnored", "(MY_OBJECT_FIELD BLOB)");
+
+        Properties props = new Properties();
+        props.setProperty(PropertyKey.sslMode.getKeyName(), SslMode.DISABLED.name());
+        props.setProperty(PropertyKey.allowPublicKeyRetrieval.getKeyName(), "true");
+        props.setProperty(PropertyKey.treatUtilDateAsTimestamp.getKeyName(), "false");
+        props.setProperty("autoDeserialize", "true");
+
+        Connection testConn = getConnectionWithProps(props);
+
+        this.pstmt = testConn.prepareStatement("INSERT INTO testAutoDeserializeIgnored (MY_OBJECT_FIELD) VALUES (?)");
+        this.pstmt.setObject(1, new java.util.Date());
+        this.pstmt.execute();
+
+        this.rs = testConn.createStatement().executeQuery("SELECT MY_OBJECT_FIELD FROM testAutoDeserializeIgnored");
+        assertTrue(this.rs.next());
+        assertEquals(byte[].class, this.rs.getObject(1).getClass());
+
+        testConn.close();
     }
 
     @Test
