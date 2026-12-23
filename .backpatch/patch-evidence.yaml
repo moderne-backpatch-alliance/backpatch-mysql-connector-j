@@ -1,6 +1,6 @@
 schema: osera-patch-evidence/0.1.0
 producer: moderne
-release: 8.0.33.1-backpatch-00002
+release: 8.0.33.1-backpatch-00003
 baseline: v8.0.33+backpatch.baseline
 fixes:
   - cve: CVE-2023-22102
@@ -10,11 +10,19 @@ fixes:
     basis: adapted
     artifacts:
       - com.mysql:mysql-connector-j
-    note: Carried from 8.0.33.1-backpatch-00001; ported onto 8.0.33; fixed at 8.0.33.1-backpatch-00001 (backpatch-mysql-connector-j@80a8db5). This fix removes the `autoDeserialize` connection property, as upstream did in Connector/J 8.2.0, so `autoDeserialize=true` no longer works. If your application sets `autoDeserialize=true` in its JDBC URL or connection properties and reads Java objects stored in BINARY, VARBINARY or BLOB columns with `ResultSet.getObject`, it now gets the column's bytes as a `byte[]` instead of the deserialized object, also for values that are not serialized objects, which it used to get as a `String`; `getObject(column, type)` with such a class now throws an `SQLException` (`Conversion not supported for type ...`). The property is ignored without an error. To keep storing objects this way, deserialize the bytes in your application with a filter that admits only the classes you expect (`ObjectInputFilter` or `jdk.serialFilter`); deserializing them without such a filter reopens the CVE.
+    note: Carried from 8.0.33.1-backpatch-00001; a superseded fix, ported onto 8.0.33 at 8.0.33.1-backpatch-00001 (backpatch-mysql-connector-j@80a8db5). Affects you if you set `autoDeserialize` on MySQL Connector/J. MySQL Connector/J no longer has the `autoDeserialize` connection property (CVE-2023-22102). In a JDBC URL or connection properties it is ignored without an error. `MysqlDataSource.setAutoDeserialize` is gone too, so code that calls it fails with a `NoSuchMethodError`. If you relied on it to read Java objects from BINARY, VARBINARY or BLOB columns, `ResultSet.getObject(column)` now returns a `byte[]` instead of the object, and `getObject(column, type)` with your own class throws an `SQLException` (`Conversion not supported for type ...`). Values in those columns that are not serialized objects also come back as a `byte[]`, where they used to be a `String`. Deserialize the bytes in your application, with an `ObjectInputFilter` that admits only the classes you expect; without such a filter you reopen the CVE.
+  - cve: CVE-2023-22102
+    upstream_fix_url: https://github.com/mysql/mysql-connector-j/commit/ff65b322fa1761221489fc74025af6bae1933038
+    advisory_url: https://nvd.nist.gov/vuln/detail/CVE-2023-22102
+    patch_commit_url: https://github.com/moderne-backpatch-alliance/backpatch-mysql-connector-j/commit/80a8db5
+    basis: adapted
+    artifacts:
+      - com.mysql:mysql-connector-j
+    note: Carried from 8.0.33.1-backpatch-00002; ported onto 8.0.33; fixed at 8.0.33.1-backpatch-00002 (backpatch-mysql-connector-j@80a8db5). Affects you if you set `autoDeserialize` on MySQL Connector/J. MySQL Connector/J no longer has the `autoDeserialize` connection property (CVE-2023-22102). In a JDBC URL or connection properties it is ignored without an error. `MysqlDataSource.setAutoDeserialize` is gone too, so code that calls it fails with a `NoSuchMethodError`. If you relied on it to read Java objects from BINARY, VARBINARY or BLOB columns, `ResultSet.getObject(column)` now returns a `byte[]` instead of the object, and `getObject(column, type)` with your own class throws an `SQLException` (`Conversion not supported for type ...`). Values in those columns that are not serialized objects also come back as a `byte[]`, where they used to be a `String`. Deserialize the bytes in your application, with an `ObjectInputFilter` that admits only the classes you expect; without such a filter you reopen the CVE.
 tests:
-  commit: c16f1ca3da938a60fb25418c8d30bb4c39c8ac80
+  commit: f672cdc13586f8f52100b6c9795270c42982ff08
   command: none in this repository
   runtime: none, no build or test ran for this release
   report: carried, see the evidence of the release named in the note
   result: pass
-  note: "this release is a tooling update, it carries no new fix, nothing ran here; its test provenance is tooling-2026-12-03-mysql-connector-j-8.0: a tooling update of moderne-backpatch-alliance/backpatch-mysql-connector-j at v8.0.33.1-backpatch-00001, whose .backpatch/patch-evidence.yaml says what ran"
+  note: "this release is a tooling update, it carries no new fix, nothing ran here; its test provenance is tooling-2026-12-22-mysql-connector-j-8.0: a tooling update of moderne-backpatch-alliance/backpatch-mysql-connector-j at v8.0.33.1-backpatch-00002, whose .backpatch/patch-evidence.yaml says what ran"
